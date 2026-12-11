@@ -2,8 +2,7 @@
 import json
 from pathlib import Path
 
-from domain import surveys, sheets, parcels, changes, grid_reader, snapshots
-from runtime.errors import BusinessError
+from domain import surveys, sheets, parcels, changes, grid_reader, snapshots, letters
 
 DATA = Path(__file__).resolve().parents[1] / "fixtures" / "desk.json"
 MODULES = {
@@ -28,7 +27,12 @@ def seed(conn):
                 grid_reader.publish(conn, record, "admin")
             else:
                 module.apply(conn, record, "operator")
-    return {"examples": len(source), "desk": 'snap-18'}
+    # 界址查复函题面世界：32 格 × 甲乙丙（幂等，重复装载不产生重复数据）。
+    letter_world = letters.install(conn)
+    return {"examples": len(source), "desk": 'snap-18',
+            "letter_world": {"grid_count": letter_world["grid_count"],
+                             "parcel_count": letter_world["parcel_count"],
+                             "order_count": letter_world["order_count"]}}
 
 
 def demo(conn):
@@ -40,4 +44,6 @@ def demo(conn):
     reference = source['surveys']["ref"]
     stop = surveys.withdraw(conn, {"ref": reference, "expected_revision": 1, "reason": "source change"}, "admin")
     now = snapshots.inspect(conn, {"ref": target}, "viewer")
-    return {"result": clean, "dirty": dirty, "source_revision": stop, "current_view": now}
+    letter_replay = letters.demo_replay(conn)
+    return {"result": clean, "dirty": dirty, "source_revision": stop,
+            "current_view": now, "letter_reply": letter_replay}

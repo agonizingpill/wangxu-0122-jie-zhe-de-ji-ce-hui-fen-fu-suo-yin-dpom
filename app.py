@@ -17,6 +17,7 @@ def parser():
     commands = root.add_subparsers(dest="action", required=True)
     commands.add_parser("seed", help="Install demo records without resetting existing state")
     commands.add_parser("demo", help="Replay the business example in a temporary database")
+    commands.add_parser("letters", help="Install the 32-grid boundary inquiry reply world")
     commands.add_parser("api", help="Serve the authenticated HTTP API")
     commands.add_parser("gateway", help="Forward HTTP traffic to the API container")
     call = commands.add_parser("call", help="Invoke a business command on the local database")
@@ -39,6 +40,14 @@ def seed(path):
     return {"status": "seeded", "result": result}
 
 
+def install_letters(path):
+    from domain import letters
+    with storage.transaction(path) as conn:
+        result = letters.install(conn)
+    return {"status": "letters_ready",
+            "result": {k: v for k, v in result.items() if k != "grids"}}
+
+
 def demo():
     module = import_module("domain.seed")
     with TemporaryDirectory(prefix="service-replay-") as directory:
@@ -58,6 +67,8 @@ def main(argv=None):
             outcome = {"commands": dispatch.list_for(args.role)}
         elif args.action == "seed":
             outcome = seed(args.database)
+        elif args.action == "letters":
+            outcome = install_letters(args.database)
         elif args.action == "demo":
             outcome = demo()
         elif args.action == "health":
@@ -67,6 +78,7 @@ def main(argv=None):
             return 0
         elif args.action == "api":
             seed(args.database)
+            install_letters(args.database)
             web.serve()
             return 0
         else:
